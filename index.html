@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Yağmur</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<style>
+/* ================================================================
+   1. GENEL AYARLAR VE RENK PALETİ (CSS)
+================================================================ */
+
+/* Tüm HTML etiketlerinin varsayılan boşluklarını sıfırlayan kod */
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+
+/* Sitenin genelinde kullanılacak renklerin tanımlandığı bölüm. 
+   Buradaki renkleri değiştirerek tüm sitenin temasını değiştirebilirsin. */
+:root{
+  --bg-dark: #1a1614;       /* Arka planın en koyu kısmı */
+  --bg-light: #2f2522;      /* Arka planın aydınlık (orta) kısmı */
+  --gold: #FFD060;          /* Altın sarısı detaylar (Yazılar, butonlar) */
+  --gold-dim: #b89030;      /* Koyu altın sarısı */
+  --pink: #FF3D8F;          /* Pembe tonları (Havai fişek ve buton efektleri için) */
+  --teal: #00E5C8;          /* Turkuaz detaylar */
+  --lavender: #B388FF;      /* Mor/Lavanta detaylar */
+  --white: #F0EEF8;         /* Genel metin rengi (Kırık beyaz) */
+  --glass: rgba(255,255,255,0.06);        /* Kartların yarı saydam cam efekti */
+  --glass-border: rgba(255,255,255,0.15); /* Cam efektinin ince kenarlığı */
+}
+
+/* Sayfanın genel yapısı, kaydırma çubuklarının gizlenmesi ve arka plan degradesi */
+html,body{
+    width:100%; height:100%; overflow:hidden; 
+    background: radial-gradient(circle at 50% 0%, var(--bg-light) 0%, var(--bg-dark) 80%);
+    font-family:'DM Sans',sans-serif; color:var(--white);
+}
+
+/* Tüm butonların ortak yazı tipi ve çerçeve sıfırlama kodu */
+button{font-family:'DM Sans',sans-serif; cursor:pointer; border:none; outline:none;}
+
+/* Arka plandaki renk geçişlerini (Aurora) ve tıklama anındaki kıvılcımları gösteren katman ayarları */
+#aurora-canvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+#particle-canvas{position:fixed;inset:0;z-index:1;pointer-events:none}
+
+/* ================================================================
+   2. SAYFA GEÇİŞLERİ (SCENE SYSTEM)
+================================================================ */
+
+/* Sayfalar (sahneler) arası görünmezlik/görünürlük geçişlerini sağlayan kapsayıcı stil */
+.scene{
+  position:fixed;inset:0;z-index:10;
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .8s cubic-bezier(.4,0,.2,1),visibility .8s;
+  padding: 20px;
+  overflow-y: auto; 
+  overflow-x: hidden;
+}
+/* Ekranda gösterilecek olan aktif sayfanın stili */
+.scene.active{opacity:1;visibility:visible;pointer-events:auto}
+
+
+/* ================================================================
+   3. BİRİNCİ SAYFA: KARŞILAMA VE GERİ SAYIM (LANDING)
+================================================================ */
+.landing-wrap{
+  display:flex;flex-direction:column;align-items:center;gap:28px;
+  max-width:560px;width:100%; position: relative; z-index: 5; margin: auto;
+}
+.greeting-eyebrow{
+  font-size:.75rem;letter-spacing:.35em;text-transform:uppercase;
+  color:var(--gold);opacity:.9; text-align: center;
+}
+
+/* Ekrana kocaman yazılan ismin tasarım kodu ve parlama (glow) efekti */
+.landing-name{
+  font-family:'Playfair Display',serif;
+  font-size:clamp(3.2rem,12vw,7rem);
+  font-weight:900;line-height:.95;text-align:center;
+  background:linear-gradient(135deg,#fff 0%,var(--gold) 50%,var(--pink) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 40px rgba(255,208,96,.35));
+}
+.landing-name em{font-style:italic;font-weight:400}
+.landing-sub{
+  font-size:1.1rem;color:rgba(240,238,248,.7);
+  text-align:center;line-height:1.6;max-width:340px;
+}
+
+/* Birinci sayfadaki 'Kapıyı Aç' butonunun tasarımı ve nabız (pulse) animasyonu */
+.cta-btn{
+  position:relative;overflow:hidden;
+  padding:16px 48px;border-radius:100px;
+  background:linear-gradient(135deg,var(--pink),var(--gold));
+  font-size:1.05rem;font-weight:600;color:#1a1614;
+  letter-spacing:.05em; text-transform: uppercase;
+  box-shadow:0 0 0 0 rgba(255,61,143,.4);
+  animation:pulseShadow 2.2s infinite;
+  transition:transform .2s,filter .2s;
+  margin-top: 10px;
+}
+.cta-btn:hover{transform:scale(1.05);filter:brightness(1.1)}
+@keyframes pulseShadow{
+  0%,100%{box-shadow:0 0 0 0 rgba(255,61,143,.5)}
+  50%{box-shadow:0 0 0 18px rgba(255,61,143,0)}
+}
+
+/* Doğum günü geri sayım kutularının tasarımı */
+.count-strip{
+  display:flex;gap:12px;
+  background:var(--glass);border:1px solid var(--glass-border);
+  border-radius:16px;padding:14px 24px;backdrop-filter:blur(12px);
+}
+.count-unit{text-align:center}
+.count-num{font-family:'Playfair Display',serif;font-size:1.8rem;font-weight:700;color:var(--gold);line-height:1}
+.count-label{font-size:.6rem;letter-spacing:.15em;text-transform:uppercase;color:rgba(255,255,255,.5);margin-top:4px}
+.count-sep{font-size:1.6rem;color:var(--gold);opacity:.4;align-self:center;padding-bottom:14px}
+
+
+/* ================================================================
+   4. İKİNCİ SAYFA: MEKTUP VE ZARF (ENVELOPE)
+================================================================ */
+.envelope-stage{
+  display:flex;flex-direction:column;align-items:center;gap:32px; z-index: 5; margin: auto;
+  padding-top: 60px; /* Zarf açıldığında mektubun yukarı çıkması için gereken boşluk */
+}
+.envelope-hint{font-size:.85rem;color:rgba(255,255,255,.6);letter-spacing:.1em; font-style: italic;}
+
+/* Zarfın 3 boyutlu ana kapsayıcısı */
+.env-wrap{position:relative;width:300px;height:220px;cursor:pointer; perspective: 1000px;}
+
+/* Zarfın arka zemin katmanı */
+.env-body{
+  position:absolute;inset:0;
+  background:linear-gradient(160deg,#4a2c2a,#2f1c1a);
+  border-radius:12px;
+  border:1px solid rgba(255,208,96,.3);
+  box-shadow:0 24px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08);
+}
+
+/* Zarfın içinden çıkan MEKTUBUN tasarımı */
+.env-letter{
+  position:absolute;bottom:10px;left:50%;transform:translateX(-50%) translateY(0) scale(1);
+  width:90%;background:#fffcf0;border-radius:8px;
+  padding:25px 20px;text-align:center;
+  color:#2f1c1a;font-size:0.95rem;line-height:1.6;
+  box-shadow:0 -8px 20px rgba(0,0,0,.3);
+  z-index: 1; /* Kapalıyken zarf kapaklarının arkasında kalır */
+  transition:transform .7s cubic-bezier(.34,1.2,.64,1), z-index 0s .7s; 
+}
+
+/* Zarfın cep tasarımları (Sol, sağ, alt kısımlar) */
+.env-flap-bottom{
+  position:absolute;bottom:0;left:0;width:100%;height:100%;
+  clip-path:polygon(0 100%, 50% 42%, 100% 100%);
+  background:linear-gradient(0deg,#2f1c1a,#422724);z-index:2;
+}
+.env-left{
+  position:absolute;bottom:0;left:0;width:100%;height:100%;
+  clip-path:polygon(0 0, 45% 50%, 0 100%);
+  background:rgba(0,0,0,.25);z-index:3;
+}
+.env-right{
+  position:absolute;bottom:0;left:0;width:100%;height:100%;
+  clip-path:polygon(100% 0, 55% 50%, 100% 100%);
+  background:rgba(0,0,0,.2);z-index:3;
+}
+
+/* Zarfın üstten açılan kapağı */
+.env-flap{
+  position:absolute;top:0;left:0;width:100%;height:100%;
+  clip-path:polygon(0 0, 50% 58%, 100% 0);
+  background:linear-gradient(160deg,#5a3632,#3d2421);
+  transform-origin:top center;
+  border-radius:12px 12px 0 0;
+  z-index:4;
+  transition:transform .7s cubic-bezier(.34,1.3,.64,1), z-index 0s .7s;
+}
+
+/* Zarfın ortasındaki mühür (Yıldız ikonu) */
+.env-seal{
+  position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);z-index:5;
+  width:50px;height:50px;border-radius:50%;
+  background:radial-gradient(circle,var(--gold),#b87c00);
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.4rem;
+  box-shadow:0 0 20px rgba(255,208,96,.5);
+  transition:opacity .3s;
+}
+
+/* Zarf Tıklanıp Açıldığında Devreye Giren Efektler */
+.env-wrap:not(.open){animation:envFloat 2.8s infinite ease-in-out} /* Kapalıyken havada süzülme animasyonu */
+@keyframes envFloat{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-12px) rotate(1deg)}}
+
+.env-wrap.open .env-seal { opacity:0; } /* Mühür kaybolur */
+
+.env-wrap.open .env-flap {
+  transform:rotateX(-180deg); /* Kapak geriye doğru katlanır */
+  z-index: 0; 
+  transition:transform .7s cubic-bezier(.34,1.3,.64,1), z-index 0s .3s; 
+}
+
+.env-wrap.open .env-letter {
+  /* Mektup tamamen yukarı çıkar, büyür ve en ön katmana (z-index:10) geçer */
+  transform:translateX(-50%) translateY(-185px) scale(1.08); 
+  z-index: 10; 
+  box-shadow:0 15px 40px rgba(0,0,0,0.5);
+  transition:transform .7s .1s cubic-bezier(.34,1.2,.64,1), z-index 0s .4s; 
+}
+
+/* İlerideki sayfalara geçiş için kullanılan Buton Tasarımı (Anılara Geç, Büyük Final vs.) */
+.scene-footer-btn {
+    padding: 14px 40px;
+    border-radius: 100px;
+    background: linear-gradient(135deg, var(--gold), #ffb347);
+    color: #1a1614;
+    font-size: 1.05rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    box-shadow: 0 10px 20px rgba(255,208,96,0.3);
+    transition: transform 0.2s, box-shadow 0.2s;
+    opacity: 0;
+    visibility: hidden;
+}
+.scene-footer-btn.show { opacity: 1; visibility: visible; }
+.scene-footer-btn:hover {
+    transform: scale(1.05) translateY(-3px);
+    box-shadow: 0 15px 25px rgba(255,208,96,0.5);
+}
+
+
+/* ================================================================
+   5. ÜÇÜNCÜ SAYFA: ANI KARTLARI (MEMORY STACK)
+================================================================ */
+.card-stack-scene {
+    display: flex; flex-direction: column; align-items: center; gap: 30px; width: 100%; z-index: 5; margin: auto;
+}
+/* Tüm kartları bir arada tutan ana alan */
+.card-stack {
+    position: relative; width: 100%; max-width: 320px; height: 420px; perspective: 1000px;
+}
+/* Tekil fotoğraf kartının tasarımı (Cam efekti ve çerçevesi) */
+.memory-card {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: var(--glass); backdrop-filter: blur(15px); border: 1px solid var(--glass-border);
+    border-radius: 16px; padding: 15px; display: flex; flex-direction: column;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    cursor: pointer; transform-origin: bottom center;
+}
+/* Kartın içindeki resim özellikleri ve sepya nostalji filtresi */
+.memory-card img {
+    width: 100%; height: 75%; object-fit: cover; border-radius: 10px;
+    pointer-events: none; filter: sepia(0.2) contrast(1.1);
+}
+/* Kartın altındaki metin yazısı */
+.memory-card .caption {
+    flex-grow: 1; display: flex; align-items: center; justify-content: center;
+    font-family: 'Playfair Display', serif; font-size: 1.4rem; font-style: italic;
+    color: var(--white); text-align: center; text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+}
+
+
+/* ================================================================
+   6. DÖRDÜNCÜ SAYFA: BÜYÜK FİNAL (PASTA VE PLAK)
+================================================================ */
+.party-inner{
+  max-width:800px;width:100%;display:flex;flex-direction:column;align-items:center;gap:24px;
+  padding:40px 20px; margin: auto;
+  background:var(--glass);
+  border:1px solid var(--glass-border);
+  border-radius:40px;
+  backdrop-filter:blur(24px);
+  box-shadow: 0 30px 60px rgba(0,0,0,0.4);
+}
+.party-badge{
+  font-size:.7rem;letter-spacing:.3em;text-transform:uppercase;
+  color:var(--gold);padding:8px 24px;
+  border:1px solid rgba(255,208,96,0.4);border-radius:100px; text-align: center;
+}
+.party-big-name{
+  font-family:'Playfair Display',serif;
+  font-size:clamp(3rem,11vw,6rem);font-weight:900;
+  background:linear-gradient(135deg,#fff 0%,var(--gold) 45%,var(--pink) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  text-align:center;line-height:1; margin-top: -10px;
+  filter: drop-shadow(0 0 20px rgba(255,208,96,0.2));
+}
+.party-subtitle{
+    font-size:1.1rem;color:rgba(255,255,255,.7);text-align:center;max-width:380px;line-height:1.6;
+}
+
+.interactive-row {
+    display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 60px; width: 100%; margin-top: 20px;
+}
+
+/* Bu kod Pastanın ve Katmanlarının Tasarımıdır */
+.cake-stage{
+  display:flex;align-items:flex-end;justify-content:center;gap:0;
+  height: 220px; /* Mumların üstteki metne değmemesi için güvenlik alanı */
+}
+.cake-tier{border-radius:12px 12px 6px 6px;transition:.3s}
+.tier3{width:90px;height:50px;background:linear-gradient(135deg,#FF3D8F,#b52060);box-shadow:0 6px 20px rgba(255,61,143,.3)}
+.tier2{width:120px;height:45px;background:linear-gradient(135deg,#FFD060,#c8960a);box-shadow:0 6px 20px rgba(255,208,96,.3)}
+.tier1{width:150px;height:45px;background:linear-gradient(135deg,#B388FF,#6e35b0);box-shadow:0 6px 20px rgba(179,136,255,.3)}
+.cake-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+
+/* Bu kod Pastanın Üzerindeki Mumların ve Alevin Tasarımıdır */
+.candles-row{display:flex;gap:8px;justify-content:center;padding-bottom:4px}
+.candle-stick{
+  width:10px;height:35px;border-radius:4px;
+  background:linear-gradient(#fff,#ddd);position:relative;
+}
+.flame{
+  width:16px;height:24px;
+  background:radial-gradient(circle at 50% 80%,#fff 10%,#FFD060 40%,#FF8c00 80%,transparent);
+  border-radius:50% 50% 30% 30%;
+  position:absolute;top:-22px;left:-3px;
+  animation:flicker .3s infinite alternate; /* Alevin rüzgarda titreme animasyonu */
+  filter:drop-shadow(0 0 10px #ffd060);
+  cursor:pointer;
+  transform-origin:bottom center;
+}
+.flame.out{opacity:0;transform:scaleY(0)} /* Mum üflenince alevin kaybolma kodu */
+@keyframes flicker{0%{transform:scaleX(.9) scaleY(1) skewX(2deg)}100%{transform:scaleX(1.1) scaleY(1.1) skewX(-2deg)}}
+
+/* Bu kod Müzik Çalınan Plağın (Vinyl) Tasarımıdır */
+.vinyl-stage{display:flex;flex-direction:column;align-items:center;gap:15px; margin-bottom: 20px;}
+.vinyl-label-text{font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+.vinyl{
+  width:140px;height:140px;border-radius:50%;cursor:pointer;
+  background:
+    radial-gradient(circle at 50% 50%,var(--pink) 0 14%,transparent 14%),
+    repeating-radial-gradient(circle,#111 0,#1a1a1a 2px,#222 3px,#111 4px);
+  box-shadow:0 15px 40px rgba(0,0,0,.8),0 0 0 2px rgba(255,255,255,.1);
+  display:flex;align-items:center;justify-content:center;
+  position:relative;
+  transition:box-shadow .3s;
+}
+.vinyl.playing{animation:spinRecord 2.5s linear infinite;box-shadow:0 15px 40px rgba(0,0,0,.8),0 0 30px rgba(255,208,96,.4)}
+@keyframes spinRecord{to{transform:rotate(360deg)}} /* Plağın kendi etrafında dönme animasyonu */
+
+/* Plak dönerken altta beliren ritim/dalga (wave) çubuklarının tasarımı */
+.wave-bars{display:flex;gap:5px;align-items:flex-end;height:35px}
+.wave-bar{
+  width:6px;border-radius:3px;
+  background:linear-gradient(to top,var(--pink),var(--gold));
+  animation:waveAnim 1s infinite alternate;
+}
+.wave-bar:nth-child(2n){animation-delay:.15s}
+.wave-bar:nth-child(3n){animation-delay:.3s}
+.wave-bar:nth-child(4n){animation-delay:.45s}
+@keyframes waveAnim{from{height:5px}to{height:30px}}
+.wave-bars.paused .wave-bar{animation-play-state:paused}
+
+/* Alt taraftaki küçük butonlar (Başa Dön, Havai Fişek vb.) */
+.party-actions{display:flex;gap:15px;flex-wrap:wrap;justify-content:center; margin-top: 10px;}
+.action-chip{
+  padding:12px 28px;border-radius:100px;font-size:.9rem;font-weight:600;
+  background:var(--glass);border:1px solid var(--glass-border);
+  color:var(--white);backdrop-filter:blur(10px);
+  transition:background .2s,transform .15s;
+}
+.action-chip:hover{background:rgba(255,255,255,.15);transform:scale(1.05)}
+
+/* Final sayfasının en altındaki kısa güzel söz */
+.party-msg{font-size:1rem;color:rgba(255,255,255,.5);font-style:italic;text-align:center;max-width:340px; margin-top: 10px;}
+
+/* ===== FIREWORK / CONFETTI LAYER ===== */
+#fx-layer{position:fixed;inset:0;pointer-events:none;z-index:100;overflow:hidden}
+
+/* ===== EKRANLAR ARASI KARARMA EFEKTİ (TRANSITION) ===== */
+#transition-overlay{
+  position:fixed;inset:0;z-index:200;
+  background:var(--bg-dark);opacity:0;pointer-events:none;
+  transition:opacity .45s;
+}
+#transition-overlay.in{opacity:1;pointer-events:auto}
+
+/* ================================================================
+   7. TELEFON EKRANLARI İÇİN UYUMLULUK (RESPONSIVE)
+================================================================ */
+@media(max-width:600px){
+  /* iPhone'larda mektubun tam sığması ve kapanmaması için özel yükseklik ayarları */
+  .envelope-stage { padding-top: 110px; } 
+  .env-wrap { width: 280px; height: 190px; }
+  .env-letter { font-size: 0.95rem; padding: 20px; width: 92%; }
+  .env-wrap.open .env-letter{ transform:translateX(-50%) translateY(-170px) scale(1.05); }
+
+  .card-stack { height: 380px; max-width: 280px; }
+  
+  .party-inner { padding: 35px 15px; }
+  .party-big-name{font-size:3.2rem; margin-bottom: 5px;}
+  .party-subtitle { margin-bottom: 20px; }
+  
+  /* Pastanın iPhone ekranlarında yazıyı kesinlikle örtmemesi için Container sınırları */
+  .interactive-row { flex-direction: column; align-items: center; gap: 40px; margin-top: 10px; width: 100%;}
+  .cake-stage{ height: 240px; margin-top: 15px;} 
+}
+@media(max-height:640px){
+  .landing-name{font-size:3.5rem}
+  .cta-btn{padding:12px 36px}
+  .count-strip{display:none}
+}
+</style>
+</head>
+<body>
+
+<canvas id="aurora-canvas"></canvas>
+<canvas id="particle-canvas"></canvas>
+
+<div id="fx-layer"></div>
+
+<div id="transition-overlay"></div>
+
+<section class="scene active" id="s1">
+  <div class="landing-wrap">
+    <p class="greeting-eyebrow">✦ &nbsp; özel bir gün için &nbsp; ✦</p>
+    <h1 class="landing-name"><em>Mutlu Yıllar</em><br id="name-line">Yağmur</h1>
+    <p class="landing-sub">Bu gece yıldızlar senin için dizildi. Sayfanın herhangi bir yerine tıklayarak konfeti patlat !</p>
+    
+    <div class="count-strip" id="countStrip">
+      <div class="count-unit"><div class="count-num" id="cD">00</div><div class="count-label">gün</div></div>
+      <div class="count-sep">:</div>
+      <div class="count-unit"><div class="count-num" id="cH">00</div><div class="count-label">saat</div></div>
+      <div class="count-sep">:</div>
+      <div class="count-unit"><div class="count-num" id="cM">00</div><div class="count-label">dakika</div></div>
+      <div class="count-sep">:</div>
+      <div class="count-unit"><div class="count-num" id="cS">00</div><div class="count-label">saniye</div></div>
+    </div>
+    
+    <button class="cta-btn" id="startBtn">Hediyeyi Aç &nbsp;✨</button>
+  </div>
+</section>
+
+<section class="scene" id="s2">
+  <div class="envelope-stage">
+    <p class="greeting-eyebrow">✦ &nbsp; sana bir mektup var &nbsp; ✦</p>
+    
+    <div class="env-wrap" id="envWrap">
+      <div class="env-body">
+        <div class="env-flap-bottom"></div>
+        <div class="env-left"></div>
+        <div class="env-right"></div>
+        
+        <div class="env-letter" id="envLetter">
+          <strong style="font-family:'Playfair Display',serif;font-size:1.1rem;color:#3d2421">Yağmur,</strong><br><br>
+          Bugün dünyaya geldiğinde bir ışık daha yandı. Umarım her yaşın senin kadar güzel olur. 💛
+        </div>
+        
+        <div class="env-flap" id="envFlap"></div>
+        <div class="env-seal" id="envSeal">⭐</div>
+      </div>
+    </div>
+    
+    <p class="envelope-hint" id="envHint">Mektubu okumak için zarfa dokun</p>
+    <button class="scene-footer-btn" id="btnToCards" style="margin-top: 10px;">Anılara Geç &nbsp;→</button>
+  </div>
+</section>
+
+<section class="scene" id="s3">
+  <div class="card-stack-scene">
+    <p class="greeting-eyebrow">✦ &nbsp; Senin Hikayen &nbsp; ✦</p>
+    
+    <div class="card-stack" id="cardStack">
+        </div>
+    
+    <p class="envelope-hint" style="margin-top: -10px;">Sonraki anı için karta dokun</p>
+    <button class="scene-footer-btn" id="btnToFinal">Final &nbsp;🎉</button>
+  </div>
+</section>
+
+<section class="scene" id="s4">
+  <div class="party-inner">
+    <span class="party-badge">✦ &nbsp; büyük an geldi &nbsp; ✦</span>
+    <h1 class="party-big-name" id="partyName">Yağmur</h1>
+    <p class="party-subtitle">Yeni yaşın tüm dileklerini gerçeğe dönüştürsün. Hep mutlu ol. 🌟</p>
+
+    <div class="interactive-row">
+        
+        <div class="cake-stage">
+          <div class="cake-col">
+            <div class="candles-row" id="candlesRow"></div>
+            <div class="cake-tier tier3"></div>
+            <div class="cake-tier tier2"></div>
+            <div class="cake-tier tier1"></div>
+          </div>
+        </div>
+        
+        <div class="vinyl-stage">
+          <div class="vinyl" id="vinyl"></div>
+          
+          <div class="wave-bars paused" id="waveBars">
+            <div class="wave-bar"></div><div class="wave-bar"></div>
+            <div class="wave-bar"></div><div class="wave-bar"></div>
+            <div class="wave-bar"></div><div class="wave-bar"></div>
+          </div>
+          <p class="vinyl-label-text" id="vinylLabel">▶ Şarkını Başlat</p>
+        </div>
+    </div>
+    
+    <p style="font-size:.85rem;color:rgba(255,255,255,.5);margin-top:10px;">🕯️ Mumu üfle ve favorin olan şarkıyı çal.</p>
+
+    <div class="party-actions">
+      <button class="action-chip" id="repeatFx">🎆 Havai Fişek</button>
+      <button class="action-chip" id="replayBtn">↩ Başa Dön</button>
+    </div>
+
+    <p class="party-msg">"Işığın hiç sönmesin, mumlara tıklayarak söndürebilirsin." 🌠</p>
+  </div>
+</section>
+
+<audio id="bgAudio" loop preload="auto">
+  <source src="song/sarki.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+/* ================================================================
+   1. CONFIG — SİTENİN ÖZELLEŞTİRME VE İÇERİK ALANI
+   Buradaki yazıları, resimleri ve müzikleri kolayca değiştirebilirsin.
+================================================================ */
+const CONFIG = {
+  name: "Yağmur", // Doğum günü çocuğunun adı
+  birthdayDate: { month: 7, day:5   }, // Geri sayım için doğum tarihi (Ay, Gün)
+
+  // Bu kod 3. Sayfaya Fotoğraf/Anı kartları ekleme kodudur.
+  // "img" kısmına resim linkini, "text" kısmına altındaki yazıyı yazabilirsin. İstediğin kadar çoğaltabilirsin.
+  memories: [
+      { img: "img/1.jfif", text: "≽^• ˕ • ྀི≼" },
+      { img: "img/2.jfif", text: "🧸ྀི" },
+      { img: "img/3.jfif", text: "🐣" },
+      { img: "img/4.jfif", text: "🌹" }
+  ],
+
+  candleCount: 5, // Pastanın üzerindeki mum sayısı
+  musicSrc: "song/sarki.mp3", // Sitede çalacak müziğin kaynak linki
+};
+
+/* ================================================================
+   2. VERİLERİ SİTEYE UYGULAMA (APPLY CONFIG)
+================================================================ */
+/* İsim değişkenini HTML içerisindeki gerekli başlıklara yerleştirir */
+document.querySelectorAll('[id=name-line]').forEach(el=>el.insertAdjacentText('beforebegin','\n'));
+document.querySelectorAll('.landing-name').forEach(el=>{
+  el.innerHTML=`<em>Mutlu Yıllar</em><br>${CONFIG.name}`;
+});
+document.getElementById('partyName').textContent = CONFIG.name;
+
+/* ================================================================
+   3. ARKA PLAN EFEKTİ (AURORA CANVAS)
+================================================================ */
+/* Bu kod, arkaplandaki sürekli akan renkli ışık dalgalarını oluşturur */
+(function(){
+  const c=document.getElementById('aurora-canvas');
+  const gl=c.getContext('2d');
+  let W,H,t=0;
+  function resize(){c.width=W=innerWidth;c.height=H=innerHeight}
+  resize(); window.addEventListener('resize',resize);
+  const bands=[
+    {y:.3,hue:30,speed:.0004,amp:80,alpha:.08},  
+    {y:.5,hue:340,speed:.0006,amp:60,alpha:.06}, 
+    {y:.7,hue:15,speed:.0003,amp:100,alpha:.05}, 
+  ];
+  function draw(){
+    t+=1;
+    gl.clearRect(0,0,W,H);
+    bands.forEach(b=>{
+      gl.save();
+      const yc=H*b.y + Math.sin(t*b.speed*1000)*b.amp;
+      const grad=gl.createRadialGradient(W/2,yc,0,W/2,yc,W*.7);
+      grad.addColorStop(0,`hsla(${b.hue+t*b.speed*50},80%,60%,${b.alpha})`);
+      grad.addColorStop(.5,`hsla(${b.hue+20},70%,50%,${b.alpha*.4})`);
+      grad.addColorStop(1,'transparent');
+      gl.fillStyle=grad;
+      gl.fillRect(0,0,W,H);
+      gl.restore();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ================================================================
+   4. KIVILCIM EFEKTLERİ (PARTICLE SYSTEM)
+================================================================ */
+/* Bu kod, ekrana tıklandığında veya butonlara basıldığında patlayan kıvılcım parçacıklarını yapar */
+(function(){
+  const c=document.getElementById('particle-canvas');
+  const ctx=c.getContext('2d');
+  let W,H;
+  const particles=[];
+  function resize(){c.width=W=innerWidth;c.height=H=innerHeight}
+  resize(); window.addEventListener('resize',resize);
+
+  class Particle{
+    constructor(x,y,burst){
+      this.x=x; this.y=y;
+      const spd=burst?Math.random()*6+2:Math.random()*2+.5;
+      const a=Math.random()*Math.PI*2;
+      this.vx=Math.cos(a)*spd; this.vy=Math.sin(a)*spd-(burst?4:0);
+      this.life=1; this.decay=Math.random()*.025+.012;
+      this.r=burst?Math.random()*3+1.5:Math.random()*2+.5;
+      const palettes=[[255,208,96],[255,61,143],[255,179,71],[250,235,215]]; 
+      this.col=palettes[Math.floor(Math.random()*palettes.length)];
+    }
+    update(){
+      this.x+=this.vx; this.y+=this.vy;
+      this.vy+=.12; this.vx*=.97;
+      this.life-=this.decay;
+    }
+    draw(){
+      ctx.save();
+      ctx.globalAlpha=Math.max(0,this.life);
+      ctx.fillStyle=`rgba(${this.col[0]},${this.col[1]},${this.col[2]},1)`;
+      ctx.shadowBlur=8; ctx.shadowColor=`rgba(${this.col[0]},${this.col[1]},${this.col[2]},.6)`;
+      ctx.beginPath(); ctx.arc(this.x,this.y,this.r,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function burst(x,y,n=30){for(let i=0;i<n;i++)particles.push(new Particle(x,y,true))}
+  window._burst=burst;
+
+  let mx=-999,my=-999;
+  window.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;if(Math.random()<.3)particles.push(new Particle(mx,my,false))});
+  window.addEventListener('touchstart',e=>{const t=e.touches[0];burst(t.clientX,t.clientY,20)},{passive:true});
+  window.addEventListener('click',e=>{burst(e.clientX,e.clientY,25)});
+
+  function loop(){
+    ctx.clearRect(0,0,W,H);
+    for(let i=particles.length-1;i>=0;i--){
+      particles[i].update(); particles[i].draw();
+      if(particles[i].life<=0)particles.splice(i,1);
+    }
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
+
+/* ================================================================
+   5. SAYFA GEÇİŞLERİ (SCENE NAVIGATION)
+================================================================ */
+/* Bu kod, herhangi bir butona basıldığında eski sayfayı gizleyip yenisini getiren fonksiyondur */
+const overlay=document.getElementById('transition-overlay');
+function goScene(id){
+  overlay.classList.add('in');
+  setTimeout(()=>{
+    document.querySelectorAll('.scene').forEach(s=>s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    
+    document.getElementById(id).scrollTop = 0; 
+    
+    overlay.classList.remove('in');
+  },450);
+}
+
+/* ================================================================
+   6. GERİ SAYIM SAYACI (COUNTDOWN)
+================================================================ */
+/* Bu kod birinci sayfadaki doğum gününe kaç gün/saat/dakika kaldığını hesaplar */
+function updateClock(){
+  const now=new Date();
+  const next=new Date(now.getFullYear(),CONFIG.birthdayDate.month-1,CONFIG.birthdayDate.day);
+  if(next<now)next.setFullYear(now.getFullYear()+1);
+  const diff=next-now;
+  
+  const d=Math.floor(diff/(1000*60*60*24));
+  const h=Math.floor((diff/(1000*60*60))%24);
+  const m=Math.floor((diff/(1000*60))%60);
+  const s=Math.floor((diff/1000)%60);
+  
+  const pad=n=>String(n).padStart(2,'0');
+  
+  document.getElementById('cD').textContent=pad(d); 
+  document.getElementById('cH').textContent=pad(h);
+  document.getElementById('cM').textContent=pad(m);
+  document.getElementById('cS').textContent=pad(s);
+}
+updateClock(); setInterval(updateClock,1000);
+
+/* --- "Kapıyı Aç" Butonuna Tıklandığında Zarf Sayfasına Geçme İşlemi --- */
+document.getElementById('startBtn').addEventListener('click',()=>{
+  window._burst(innerWidth/2,innerHeight*.7,40);
+  goScene('s2');
+});
+
+/* ================================================================
+   7. İKİNCİ SAYFA MANTIĞI: ZARFI AÇMA İŞLEMİ
+================================================================ */
+/* Bu kod, zarfa tıklandığında kapağın animasyonla açılmasını sağlar */
+const envWrap=document.getElementById('envWrap');
+let envOpened=false;
+
+envWrap.addEventListener('click',()=>{
+  if(envOpened)return;
+  envOpened=true;
+  window._burst(envWrap.getBoundingClientRect().left+130, envWrap.getBoundingClientRect().top+95, 45);
+  envWrap.classList.add('open');
+  
+  document.getElementById('envHint').style.display = 'none';
+  
+  /* Zarf açıldıktan 1.2 saniye sonra "Anılara Geç" butonu ekranda belirir */
+  setTimeout(()=> {
+      document.getElementById('btnToCards').classList.add('show');
+  }, 1200);
+});
+
+/* Anılara Geç butonuna tıklanıldığında kartları hazırlayan ve 3. Sayfaya geçen kod */
+document.getElementById('btnToCards').addEventListener('click', () => {
+    window._burst(innerWidth/2, innerHeight*.85, 30);
+    initCards();
+    goScene('s3');
+});
+
+/* ================================================================
+   8. ÜÇÜNCÜ SAYFA MANTIĞI: KAYDIRMALI ANI KARTLARI
+================================================================ */
+/* Bu kod CONFIG içindeki resimleri alıp üst üste kart destesi haline getirir */
+const cardStack = document.getElementById('cardStack');
+const btnToFinal = document.getElementById('btnToFinal');
+let activeCardIndex = 0;
+
+function initCards() {
+    cardStack.innerHTML = '';
+    btnToFinal.classList.remove('show');
+    activeCardIndex = CONFIG.memories.length - 1;
+    
+    CONFIG.memories.forEach((mem, i) => {
+        let el = document.createElement('div');
+        el.className = 'memory-card';
+        el.style.zIndex = i;
+        
+        let rotation = (Math.random() * 6 - 3); 
+        el.style.transform = `rotate(${rotation}deg)`;
+        
+        el.innerHTML = `
+            <img src="${mem.img}" alt="Memory">
+            <div class="caption">${mem.text}</div>
+        `;
+        
+        el.addEventListener('click', () => {
+            if(i === activeCardIndex) swipeCard(el, i);
+        });
+        
+        cardStack.appendChild(el);
+    });
+}
+
+/* Karta tıklandığında kartı sağa/sola fırlatma efekti */
+function swipeCard(cardEl, index) {
+    let dir = Math.random() > 0.5 ? 1 : -1;
+    cardEl.style.transform = `translateX(${dir * 150}%) translateY(50px) rotate(${dir * 45}deg)`;
+    cardEl.style.opacity = '0';
+    activeCardIndex--;
+    
+    const r = cardEl.getBoundingClientRect();
+    window._burst(r.left + r.width/2, r.top + r.height/2, 25);
+
+    /* Bütün kartlar bittiğinde "Büyük Final" butonunu göster */
+    if (activeCardIndex < 0) {
+        setTimeout(() => {
+            btnToFinal.classList.add('show');
+        }, 400);
+    }
+}
+
+/* Büyük Final butonuna tıklandığında Pastayı hazırlayıp 4. Sayfaya geçen kod */
+btnToFinal.addEventListener('click', () => {
+    window._burst(innerWidth/2, innerHeight*.85, 50);
+    buildCakes();
+    goScene('s4');
+    /* 4. sayfaya geçince arkadan sürpriz bir şekilde havai fişek patlatır */
+    setTimeout(launchFireworks, 600);
+});
+
+/* ================================================================
+   9. DÖRDÜNCÜ SAYFA MANTIĞI: FİNAL (PASTA VE PLAK)
+================================================================ */
+/* Bu kod pastanın üstüne CONFIG'de ayarladığın sayı kadar alevli mum ekler */
+function buildCakes(){
+  const row=document.getElementById('candlesRow');
+  row.innerHTML='';
+  for(let i=0;i<CONFIG.candleCount;i++){
+    const stick=document.createElement('div');
+    stick.className='candle-stick';
+    const flame=document.createElement('div');
+    flame.className='flame';
+    
+    /* Muma (Aleve) Tıklandığında Mumu Söndürme Kodu */
+    flame.addEventListener('click',e=>{
+      e.stopPropagation();
+      if(flame.classList.contains('out'))return;
+      flame.classList.add('out');
+      const r=flame.getBoundingClientRect();
+      window._burst(r.left+7,r.top+10,18);
+      
+      /* Tüm mumlar söndüyse yukarıdan konfeti yağdırma efekti başlatır */
+      const allOut=document.querySelectorAll('.flame:not(.out)').length===0;
+      if(allOut) launchConfettiRain();
+    });
+    stick.appendChild(flame);
+    row.appendChild(stick);
+  }
+}
+
+/* Bu kod Müzik ekleme ve plağı döndürme kodudur */
+const audio=document.getElementById('bgAudio');
+audio.src=CONFIG.musicSrc;
+let vinylPlaying=false;
+const vinyl=document.getElementById('vinyl');
+const waveBars=document.getElementById('waveBars');
+const vinylLabel=document.getElementById('vinylLabel');
+
+vinyl.addEventListener('click',e=>{
+  e.stopPropagation();
+  /* Müzik çalıyorsa durdur */
+  if(vinylPlaying){
+    audio.pause(); vinyl.classList.remove('playing');
+    waveBars.classList.add('paused'); vinylLabel.textContent='▶ Şarkını Başlat';
+  } else {
+    /* Müzik çalmıyorsa başlat ve plağı döndür */
+    audio.play().catch(()=>{});
+    vinyl.classList.add('playing');
+    waveBars.classList.remove('paused'); vinylLabel.textContent='⏸ Duraklat';
+  }
+  vinylPlaying=!vinylPlaying;
+  const r=vinyl.getBoundingClientRect();
+  window._burst(r.left+70,r.top+70,20);
+});
+
+/* Havai Fişek butonuna tıklandığında görsel efektleri çalıştıran kod */
+document.getElementById('repeatFx').addEventListener('click',()=>{
+  launchFireworks();
+  launchConfettiRain();
+  window._burst(innerWidth*.3,innerHeight*.5,40);
+  window._burst(innerWidth*.7,innerHeight*.5,40);
+});
+
+/* Bu kod "Başa Dön" butonuna tıklandığında müziği kapatır, zarfı eski haline getirir ve en başa alır */
+document.getElementById('replayBtn').addEventListener('click',()=> {
+    envOpened = false;
+    envWrap.classList.remove('open');
+    document.getElementById('envHint').style.display = 'block';
+    document.getElementById('btnToCards').classList.remove('show');
+
+    if(vinylPlaying){
+        audio.pause();
+        audio.currentTime = 0;
+        vinyl.classList.remove('playing');
+        waveBars.classList.add('paused');
+        vinylLabel.textContent='▶ Şarkını Başlat';
+        vinylPlaying=false;
+    }
+
+    goScene('s1');
+});
+
+/* ================================================================
+   10. GÖRSEL EFEKTLER (HAVAİ FİŞEK, KONFETİ VE YILDIZLAR)
+================================================================ */
+
+/* Ekranın rastgele yerlerinde havai fişek patlatan fizik motoru kodu */
+function launchFireworks(){
+  const fxLayer=document.getElementById('fx-layer');
+  const colors=['#FFD060','#FF3D8F','#00E5C8','#B388FF','#fff'];
+  for(let i=0;i<50;i++){
+    setTimeout(()=>{
+      const x=Math.random()*innerWidth;
+      const y=Math.random()*innerHeight*.6;
+      for(let j=0;j<18;j++){
+        const p=document.createElement('div');
+        p.style.cssText=`position:absolute;width:5px;height:5px;border-radius:50%;
+          background:${colors[Math.floor(Math.random()*colors.length)]};
+          left:${x}px;top:${y}px;pointer-events:none;`;
+        fxLayer.appendChild(p);
+        const a=Math.random()*Math.PI*2;
+        const spd=Math.random()*160+60;
+        const anim=p.animate([
+          {transform:'translate(0,0)',opacity:1},
+          {transform:`translate(${Math.cos(a)*spd}px,${Math.sin(a)*spd+50}px)`,opacity:0}
+        ],{duration:Math.random()*600+500,easing:'cubic-bezier(0,1,.5,1)',fill:'forwards'});
+        anim.onfinish=()=>p.remove();
+      }
+    },i*120);
+  }
+}
+
+/* Yukarıdan aşağıya doğru yağan konfetilerin (yuvarlak ve kare) kodu */
+function launchConfettiRain(){
+  const fxLayer=document.getElementById('fx-layer');
+  const shapes=['50%','0%'];
+  const colors=['#FFD060','#FF3D8F','#00E5C8','#B388FF','#ff8c42','#fff'];
+  for(let i=0;i<180;i++){
+    setTimeout(()=>{
+      const p=document.createElement('div');
+      const size=Math.random()*10+5;
+      p.style.cssText=`position:absolute;width:${size}px;height:${size}px;
+        border-radius:${shapes[Math.floor(Math.random()*shapes.length)]};
+        background:${colors[Math.floor(Math.random()*colors.length)]};
+        left:${Math.random()*100}%;top:-20px;pointer-events:none;`;
+      fxLayer.appendChild(p);
+      const anim=p.animate([
+        {transform:`translateY(0) rotate(0deg)`,opacity:.9},
+        {transform:`translateY(${innerHeight+40}px) rotate(${Math.random()*720}deg)`,opacity:0}
+      ],{duration:Math.random()*2500+2000,easing:'cubic-bezier(.2,.9,.3,1)',fill:'forwards'});
+      anim.onfinish=()=>p.remove();
+    },i*18);
+  }
+}
+
+/* Bu kod arkaplanda yanıp sönen küçük parlak yıldızları sürekli olarak var edip yok eder */
+setInterval(()=>{
+  const s=document.createElement('div');
+  const sz=Math.random()*3+1;
+  Object.assign(s.style,{
+    position:'fixed',
+    width:sz+'px',height:sz+'px',
+    borderRadius:'50%',
+    left:Math.random()*100+'%',top:Math.random()*100+'%',
+    background: Math.random() > 0.5 ? '#fff' : '#FFD060',
+    boxShadow: '0 0 4px #FFD060',
+    pointerEvents:'none',zIndex:'2',
+  });
+  document.body.appendChild(s);
+  const a=s.animate([{opacity:0},{opacity:.7},{opacity:0}],{duration:1800+Math.random()*1000,easing:'ease-in-out'});
+  a.onfinish=()=>s.remove();
+},400);
+</script>
+</body>
+</html>
